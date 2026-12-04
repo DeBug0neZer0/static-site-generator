@@ -4,6 +4,8 @@ from inline_markdown import (
     split_nodes_delimiter,
     extract_markdown_images,
     extract_markdown_links,
+    split_nodes_image,
+    split_nodes_link,
 )
 
 
@@ -159,6 +161,92 @@ class TestInlineMarkdown(unittest.TestCase):
         text = "Just plain text with no links or images."
         self.assertListEqual([], extract_markdown_images(text))
         self.assertListEqual([], extract_markdown_links(text))
+
+    def test_split_images(self):
+        node = TextNode(
+            "This is text with an ![image](https://i.imgur.com/zjjcJKZ.png) and another ![second image](https://i.imgur.com/3elNhQu.png)",
+            TextType.TEXT,
+        )
+        new_nodes = split_nodes_image([node])
+        self.assertListEqual(
+            [
+                TextNode("This is text with an ", TextType.TEXT),
+                TextNode("image", TextType.IMAGE, "https://i.imgur.com/zjjcJKZ.png"),
+                TextNode(" and another ", TextType.TEXT),
+                TextNode(
+                    "second image", TextType.IMAGE, "https://i.imgur.com/3elNhQu.png"
+                ),
+            ],
+            new_nodes,
+        )
+
+    def test_split_image_single_only(self):
+        node = TextNode(
+            "![image](https://www.example.com/image.png)",
+            TextType.TEXT,
+        )
+        new_nodes = split_nodes_image([node])
+        self.assertListEqual(
+            [
+                TextNode("image", TextType.IMAGE, "https://www.example.com/image.png"),
+            ],
+            new_nodes,
+        )
+
+    def test_split_links(self):
+        node = TextNode(
+            "This is text with a link [to boot dev](https://www.boot.dev) and [to youtube](https://www.youtube.com/@bootdotdev) with trailing text",
+            TextType.TEXT,
+        )
+        new_nodes = split_nodes_link([node])
+        self.assertListEqual(
+            [
+                TextNode("This is text with a link ", TextType.TEXT),
+                TextNode("to boot dev", TextType.LINK, "https://www.boot.dev"),
+                TextNode(" and ", TextType.TEXT),
+                TextNode(
+                    "to youtube", TextType.LINK, "https://www.youtube.com/@bootdotdev"
+                ),
+                TextNode(" with trailing text", TextType.TEXT),
+            ],
+            new_nodes,
+        )
+
+    def test_split_links_at_edges_and_duplicate(self):
+        node = TextNode(
+            "[first](https://example.com) middle [first](https://example.com)",
+            TextType.TEXT,
+        )
+        new_nodes = split_nodes_link([node])
+        self.assertListEqual(
+            [
+                TextNode("first", TextType.LINK, "https://example.com"),
+                TextNode(" middle ", TextType.TEXT),
+                TextNode("first", TextType.LINK, "https://example.com"),
+            ],
+            new_nodes,
+        )
+
+    def test_split_images_and_links_no_matches(self):
+        node = TextNode("Just plain text without embeds", TextType.TEXT)
+        self.assertListEqual([node], split_nodes_image([node]))
+        self.assertListEqual([node], split_nodes_link([node]))
+
+    def test_split_links_preserves_images(self):
+        node = TextNode(
+            "Look at ![pic](https://example.com/a.png) and [site](https://example.com)",
+            TextType.TEXT,
+        )
+        new_nodes = split_nodes_link([node])
+        self.assertListEqual(
+            [
+                TextNode(
+                    "Look at ![pic](https://example.com/a.png) and ", TextType.TEXT
+                ),
+                TextNode("site", TextType.LINK, "https://example.com"),
+            ],
+            new_nodes,
+        )
 
 
 if __name__ == "__main__":
